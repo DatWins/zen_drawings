@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zen Drawings — Ink Wash Painting Generator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#1a1a1a;color:#e0ddd5;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{text-align:center;padding:2rem 1rem 1rem}
+header h1{font-size:1.8rem;font-weight:300;letter-spacing:0.15em;color:#c8c0b0}
+header p{font-size:0.85rem;color:#8a8070;margin-top:0.3rem;font-style:italic}
+.container{width:100%;max-width:800px;padding:0 1rem 2rem}
+.canvas-wrap{position:relative;background:#0f0f0f;border-radius:12px;overflow:hidden;margin-bottom:1.5rem;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center}
+.canvas-wrap svg{width:100%;height:100%;display:block}
+.placeholder{color:#555;font-size:0.95rem;font-style:italic}
+.controls{background:#222;border-radius:12px;padding:1.25rem 1.5rem}
+.control-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:1rem}
+.control-row:last-child{margin-bottom:0}
+.control-label{font-size:0.75rem;text-transform:uppercase;letter-spacing:0.1em;color:#8a8070;font-weight:600;min-width:70px}
+label.toggle{font-size:0.82rem;cursor:pointer;display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;border:1px solid #333;transition:all 0.2s;user-select:none}
+label.toggle:hover{border-color:#555}
+label.toggle input{display:none}
+label.toggle.on{background:#3a3528;border-color:#6a5d40;color:#d4c8a0}
+select{font-size:0.82rem;background:#1a1a1a;color:#c8c0b0;border:1px solid #333;border-radius:6px;padding:5px 10px;cursor:pointer;outline:none}
+select:hover{border-color:#555}
+select:focus{border-color:#6a5d40}
+option{background:#1a1a1a}
+.btn-group{display:flex;gap:8px;margin-left:auto}
+button{font-size:0.85rem;padding:7px 18px;border-radius:8px;border:1px solid #444;background:transparent;color:#c8c0b0;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px}
+button:hover{background:#333;border-color:#666}
+button.primary{background:#5a4a2a;border-color:#7a6a3a;color:#e8dcc0}
+button.primary:hover{background:#6a5a3a}
+.stamp{position:absolute;bottom:12px;right:16px;font-size:0.65rem;color:#555;letter-spacing:0.05em}
+@media(max-width:600px){
+  .control-label{min-width:100%;margin-bottom:2px}
+  .btn-group{margin-left:0;width:100%;margin-top:0.5rem}
+  button{flex:1;justify-content:center}
+  header h1{font-size:1.4rem}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Zen Drawings</h1>
+  <p>Random ink wash painting generator</p>
+</header>
+<div class="container">
+  <div class="canvas-wrap" id="canvas">
+    <span class="placeholder">Press Generate to create a painting</span>
+    <span class="stamp">zen drawings</span>
+  </div>
+  <div class="controls">
+    <div class="control-row">
+      <span class="control-label">Elements</span>
+      <label class="toggle on" data-el="mountains"><input type="checkbox" checked>Mountains</label>
+      <label class="toggle on" data-el="trees"><input type="checkbox" checked>Trees</label>
+      <label class="toggle on" data-el="water"><input type="checkbox" checked>Water</label>
+      <label class="toggle on" data-el="moon"><input type="checkbox" checked>Moon</label>
+      <label class="toggle on" data-el="mist"><input type="checkbox" checked>Mist</label>
+      <label class="toggle" data-el="pagoda"><input type="checkbox">Pagoda</label>
+      <label class="toggle on" data-el="birds"><input type="checkbox" checked>Birds</label>
+      <label class="toggle" data-el="boat"><input type="checkbox">Boat</label>
+      <label class="toggle" data-el="bridge"><input type="checkbox">Bridge</label>
+    </div>
+    <div class="control-row">
+      <span class="control-label">Accent</span>
+      <select id="accent-sel">
+        <option value="red">Red maple</option>
+        <option value="pink">Cherry blossom</option>
+        <option value="gold">Golden leaves</option>
+        <option value="teal">Teal pine</option>
+        <option value="none">No accent (pure ink)</option>
+      </select>
+      <span class="control-label" style="margin-left:8px">Mood</span>
+      <select id="mood-sel">
+        <option value="misty">Misty dawn</option>
+        <option value="sunset">Warm sunset</option>
+        <option value="night">Moonlit night</option>
+        <option value="classic">Classic ink</option>
+        <option value="spring">Spring morning</option>
+      </select>
+    </div>
+    <div class="control-row">
+      <span class="control-label">Density</span>
+      <select id="density-sel">
+        <option value="sparse">Sparse</option>
+        <option value="balanced" selected>Balanced</option>
+        <option value="lush">Lush</option>
+      </select>
+      <div class="btn-group">
+        <button id="download-btn" title="Download as PNG">&#11015; Download</button>
+        <button id="gen-btn" class="primary">&#10227; Generate</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const R = (a,b) => Math.random()*(b-a)+a;
+const RI = (a,b) => Math.floor(R(a,b+1));
+const pick = arr => arr[RI(0,arr.length-1)];
+const el = name => document.querySelector(`[data-el="${name}"] input`).checked;
+
+// toggle styling
+document.querySelectorAll('label.toggle').forEach(lbl => {
+  lbl.addEventListener('click', e => {
+    e.preventDefault();
+    const cb = lbl.querySelector('input');
+    cb.checked = !cb.checked;
+    lbl.classList.toggle('on', cb.checked);
+  });
+});
+
+const moods = {
+  misty:   {sky:'#e8e4df',wash:'#d5cfc8',ink:'#3a3a3a',mid:'#6b6b6b',light:'#9a9a9a',water:'#c5ccd4',waterDeep:'#a8b0bb'},
+  sunset:  {sky:'#f0e0cc',wash:'#e8d4bd',ink:'#4a3020',mid:'#7a5a40',light:'#a08060',water:'#d4c0aa',waterDeep:'#b8a088'},
+  night:   {sky:'#2a2a35',wash:'#3a3a48',ink:'#111118',mid:'#50506a',light:'#70708a',water:'#3a4050',waterDeep:'#2a3040'},
+  classic: {sky:'#f5f0e8',wash:'#e8e0d4',ink:'#1a1a1a',mid:'#555555',light:'#999999',water:'#c8c8d0',waterDeep:'#b0b0bb'},
+  spring:  {sky:'#eef2e8',wash:'#dde5d4',ink:'#2a3a2a',mid:'#5a7a5a',light:'#8aaa8a',water:'#c0d4c8',waterDeep:'#a0bab0'}
+};
+
+const accents = {
+  red:  ['#c0392b','#e74c3c','#a93226','#d44030'],
+  pink: ['#e8a0b0','#f0b8c8','#d08898','#e090a8'],
+  gold: ['#c8960a','#e0a820','#a07808','#d4aa18'],
+  teal: ['#2a8a6a','#3aaa7a','#1a7a5a','#4aba8a'],
+  none: []
+};
+
+function densityMul() {
+  const d = $('density-sel').value;
+  return d === 'sparse' ? 0.6 : d === 'lush' ? 1.6 : 1;
+}
+
+function generate() {
+  const mood = moods[$('mood-sel').value];
+  const acc = accents[$('accent-sel').value];
+  const dm = densityMul();
+  const W = 800, H = 500;
+  let s = '';
+
+  // sky
+  s += `<rect width="${W}" height="${H}" fill="${mood.sky}"/>`;
+
+  // sky gradient wash
+  s += `<rect x="0" y="0" width="${W}" height="${H*0.4}" fill="${mood.wash}" opacity="0.3"/>`;
+
+  // moon / sun
+  if (el('moon')) {
+    const mx = R(80, 700), my = R(30, 120), mr = R(22, 45);
+    if ($('mood-sel').value === 'night') {
+      s += `<circle cx="${mx}" cy="${my}" r="${mr}" fill="#e8e4d0" opacity="0.85"/>`;
+      s += `<circle cx="${mx+mr*0.3}" cy="${my-mr*0.2}" r="${mr}" fill="${mood.sky}"/>`;
+      // glow
+      s += `<circle cx="${mx}" cy="${my}" r="${mr*2.5}" fill="#e8e4d0" opacity="0.04"/>`;
+    } else if ($('mood-sel').value === 'sunset') {
+      s += `<circle cx="${mx}" cy="${my}" r="${mr}" fill="#e8a060" opacity="0.7"/>`;
+      s += `<circle cx="${mx}" cy="${my}" r="${mr*2}" fill="#e8a060" opacity="0.08"/>`;
+    } else {
+      s += `<circle cx="${mx}" cy="${my}" r="${mr}" fill="#e0d8c0" opacity="0.5"/>`;
+    }
+  }
+
+  // far mountains (background layer)
+  if (el('mountains')) {
+    const nm = RI(2, Math.round(4 * dm));
+    for (let i = 0; i < nm; i++) {
+      const cx = R(-50, W + 50), base = R(200, 280), peak = R(50, 140);
+      const w = R(160, 320);
+      s += `<path d="M${cx-w} ${base} Q${cx-w*0.3} ${peak+R(-20,10)} ${cx} ${peak} Q${cx+w*0.3} ${peak+R(-20,10)} ${cx+w} ${base}" fill="${mood.light}" opacity="${R(0.25,0.5)}"/>`;
+    }
+    // mid mountains
+    const nm2 = RI(1, Math.round(3 * dm));
+    for (let i = 0; i < nm2; i++) {
+      const cx = R(-30, W + 30), base = R(260, 330), peak = R(110, 200);
+      const w = R(130, 250);
+      s += `<path d="M${cx-w} ${base} Q${cx-w*0.35} ${peak+R(0,25)} ${cx} ${peak} Q${cx+w*0.35} ${peak+R(0,25)} ${cx+w} ${base}" fill="${mood.mid}" opacity="${R(0.45,0.75)}"/>`;
+      // ridge details
+      if (R(0,1) > 0.5) {
+        const rx = cx + R(-w*0.3, w*0.3), ry = peak + R(10, 40);
+        s += `<path d="M${rx} ${ry} Q${rx+R(10,30)} ${ry-R(5,15)} ${rx+R(30,60)} ${ry+R(5,15)}" fill="none" stroke="${mood.ink}" stroke-width="0.8" opacity="0.3"/>`;
+      }
+    }
+  }
+
+  // mist between mountains
+  if (el('mist')) {
+    const nm = RI(2, Math.round(6 * dm));
+    for (let i = 0; i < nm; i++) {
+      const my = R(160, 380), mw = R(200, 600), mx = R(-100, W + 100);
+      s += `<ellipse cx="${mx}" cy="${my}" rx="${mw}" ry="${R(8, 22)}" fill="${mood.wash}" opacity="${R(0.25, 0.55)}"/>`;
+    }
+  }
+
+  // trees
+  if (el('trees')) {
+    const nt = RI(1, Math.round(5 * dm));
+    for (let i = 0; i < nt; i++) {
+      const tx = R(30, W - 30), tbase = R(290, 400), theight = R(70, 180);
+      const ttop = tbase - theight;
+      const lean = R(-20, 20);
+      const thick = R(2, 5);
+      // trunk with taper
+      s += `<path d="M${tx-thick*0.3} ${tbase} Q${tx+lean*0.5} ${tbase-theight*0.5} ${tx+lean} ${ttop}" stroke="${mood.ink}" stroke-width="${thick}" fill="none" stroke-linecap="round"/>`;
+      // trunk texture
+      if (R(0,1) > 0.4) {
+        const ty = tbase - theight * R(0.3, 0.7);
+        s += `<path d="M${tx+lean*(1-(ty-ttop)/theight)-2} ${ty} l${R(2,5)} ${R(-3,3)}" stroke="${mood.ink}" stroke-width="0.8" fill="none" opacity="0.5"/>`;
+      }
+      // branches
+      const nb = RI(3, Math.round(7 * dm));
+      for (let j = 0; j < nb; j++) {
+        const frac = R(0.08, 0.75);
+        const by = ttop + theight * frac;
+        const bx = tx + lean * (1 - frac);
+        const dir = R(0,1) > 0.5 ? 1 : -1;
+        const blen = R(30, 100);
+        const bend = R(10, 40);
+        const bthick = thick * R(0.3, 0.7);
+        s += `<path d="M${bx} ${by} Q${bx+dir*blen*0.5} ${by-bend} ${bx+dir*blen} ${by-bend*0.4}" stroke="${mood.ink}" stroke-width="${bthick}" fill="none" stroke-linecap="round"/>`;
+        // sub-branches
+        if (R(0,1) > 0.5) {
+          const sbx = bx + dir * blen * R(0.4, 0.8);
+          const sby = by - bend * R(0.3, 0.8);
+          const sblen = blen * R(0.2, 0.5);
+          s += `<path d="M${sbx} ${sby} Q${sbx+dir*sblen*0.5} ${sby-R(5,15)} ${sbx+dir*sblen} ${sby-R(0,10)}" stroke="${mood.ink}" stroke-width="${bthick*0.6}" fill="none" stroke-linecap="round"/>`;
+        }
+        // foliage
+        if (acc.length > 0) {
+          const nleaf = RI(Math.round(4*dm), Math.round(12*dm));
+          for (let k = 0; k < nleaf; k++) {
+            const lx = bx + dir * R(blen*0.15, blen*1.15);
+            const ly = by - R(bend*0.1, bend*1.6);
+            const ls = R(3, 9);
+            s += `<circle cx="${lx}" cy="${ly}" r="${ls}" fill="${pick(acc)}" opacity="${R(0.45, 0.85)}"/>`;
+          }
+        } else {
+          const nw = RI(Math.round(2*dm), Math.round(5*dm));
+          for (let k = 0; k < nw; k++) {
+            const lx = bx + dir * R(blen*0.2, blen);
+            const ly = by - R(bend*0.1, bend*1.3);
+            s += `<ellipse cx="${lx}" cy="${ly}" rx="${R(10, 22)}" ry="${R(5, 12)}" fill="${mood.mid}" opacity="${R(0.15, 0.4)}" transform="rotate(${R(-25,25)} ${lx} ${ly})"/>`;
+          }
+        }
+      }
+    }
+  }
+
+  // pagoda
+  if (el('pagoda')) {
+    const px = R(180, 620), pbase = R(300, 370);
+    const floors = RI(2, 4);
+    const scale = R(0.8, 1.2);
+    for (let f = 0; f < floors; f++) {
+      const fy = pbase - f * 30 * scale;
+      const fw = (44 - f * 8) * scale;
+      const rw = (fw + 16 - f * 2) * scale;
+      // walls
+      s += `<rect x="${px-fw/2}" y="${fy-22*scale}" width="${fw}" height="${22*scale}" fill="${mood.mid}" opacity="0.75" rx="1"/>`;
+      // roof
+      s += `<path d="M${px-rw} ${fy-20*scale} Q${px-rw*0.3} ${fy-32*scale} ${px} ${fy-34*scale} Q${px+rw*0.3} ${fy-32*scale} ${px+rw} ${fy-20*scale}" fill="none" stroke="${mood.ink}" stroke-width="${1.5*scale}" stroke-linecap="round"/>`;
+      // roof tips
+      s += `<line x1="${px-rw}" y1="${fy-20*scale}" x2="${px-rw-4*scale}" y2="${fy-24*scale}" stroke="${mood.ink}" stroke-width="${scale}" stroke-linecap="round"/>`;
+      s += `<line x1="${px+rw}" y1="${fy-20*scale}" x2="${px+rw+4*scale}" y2="${fy-24*scale}" stroke="${mood.ink}" stroke-width="${scale}" stroke-linecap="round"/>`;
+    }
+    // spire
+    const topY = pbase - floors * 30 * scale - 22 * scale;
+    s += `<line x1="${px}" y1="${topY}" x2="${px}" y2="${topY - 20*scale}" stroke="${mood.ink}" stroke-width="${1.2*scale}" stroke-linecap="round"/>`;
+  }
+
+  // bridge
+  if (el('bridge')) {
+    const bx = R(150, 550), by = R(340, 390);
+    const bw = R(80, 140);
+    s += `<path d="M${bx} ${by} Q${bx+bw*0.5} ${by-R(15,30)} ${bx+bw} ${by}" fill="none" stroke="${mood.ink}" stroke-width="2.5" stroke-linecap="round"/>`;
+    // rails
+    const posts = RI(3, 5);
+    for (let i = 0; i <= posts; i++) {
+      const frac = i / posts;
+      const ppx = bx + bw * frac;
+      const arch = Math.sin(frac * Math.PI) * R(15, 30);
+      s += `<line x1="${ppx}" y1="${by - arch}" x2="${ppx}" y2="${by - arch - R(8,14)}" stroke="${mood.ink}" stroke-width="1.2" stroke-linecap="round"/>`;
+    }
+  }
+
+  // water
+  if (el('water')) {
+    const wy = R(340, 390);
+    s += `<rect x="0" y="${wy}" width="${W}" height="${H-wy}" fill="${mood.water}" opacity="0.5"/>`;
+    s += `<rect x="0" y="${wy+(H-wy)*0.5}" width="${W}" height="${(H-wy)*0.5}" fill="${mood.waterDeep}" opacity="0.3"/>`;
+    // ripples
+    const nr = RI(Math.round(5*dm), Math.round(14*dm));
+    for (let i = 0; i < nr; i++) {
+      const rx = R(10, W-10), ry = R(wy+8, H-10);
+      const rw = R(15, 70);
+      s += `<path d="M${rx} ${ry} Q${rx+rw*0.5} ${ry-R(1,3)} ${rx+rw} ${ry}" fill="none" stroke="${mood.mid}" stroke-width="${R(0.3,0.8)}" opacity="${R(0.15,0.4)}"/>`;
+    }
+    // reflections
+    if (el('trees') || el('mountains')) {
+      for (let i = 0; i < RI(1,3); i++) {
+        const rx = R(50, W-50), rh = R(20, 50);
+        s += `<rect x="${rx}" y="${wy+R(5,20)}" width="${R(3,8)}" height="${rh}" fill="${mood.light}" opacity="0.1" rx="1"/>`;
+      }
+    }
+  }
+
+  // boat
+  if (el('boat')) {
+    const bx = R(150, 650), by = R(370, 430);
+    const bs = R(0.7, 1.3);
+    // hull
+    s += `<path d="M${bx-25*bs} ${by} Q${bx-20*bs} ${by+8*bs} ${bx} ${by+10*bs} Q${bx+20*bs} ${by+8*bs} ${bx+25*bs} ${by}" fill="none" stroke="${mood.ink}" stroke-width="${1.5*bs}" stroke-linecap="round"/>`;
+    // figure
+    s += `<line x1="${bx-2*bs}" y1="${by}" x2="${bx-2*bs}" y2="${by-18*bs}" stroke="${mood.ink}" stroke-width="${1.2*bs}" stroke-linecap="round"/>`;
+    // hat
+    s += `<path d="M${bx-10*bs} ${by-16*bs} Q${bx-2*bs} ${by-22*bs} ${bx+6*bs} ${by-16*bs}" fill="none" stroke="${mood.ink}" stroke-width="${1*bs}"/>`;
+    // pole
+    if (R(0,1) > 0.3) {
+      s += `<line x1="${bx+8*bs}" y1="${by+5*bs}" x2="${bx+30*bs}" y2="${by-25*bs}" stroke="${mood.ink}" stroke-width="${0.8*bs}" stroke-linecap="round" opacity="0.7"/>`;
+    }
+  }
+
+  // birds
+  if (el('birds')) {
+    const nb = RI(2, Math.round(7 * dm));
+    const fx = R(100, 650), fy = R(30, 180);
+    for (let i = 0; i < nb; i++) {
+      const bx = fx + R(-70, 70), by = fy + R(-40, 40);
+      const ws = R(5, 13);
+      s += `<path d="M${bx-ws} ${by+ws*0.3} Q${bx-ws*0.3} ${by-ws*0.4} ${bx} ${by} Q${bx+ws*0.3} ${by-ws*0.4} ${bx+ws} ${by+ws*0.3}" fill="none" stroke="${mood.ink}" stroke-width="${R(0.7,1.3)}" opacity="${R(0.35,0.75)}"/>`;
+    }
+  }
+
+  // foreground rocks / shore
+  if (R(0,1) > 0.3) {
+    const side = R(0,1) > 0.5;
+    const rx = side ? R(W-120, W+10) : R(-10, 120);
+    s += `<path d="M${rx-50} ${H} Q${rx-30} ${H-R(30,60)} ${rx} ${H-R(40,70)} Q${rx+20} ${H-R(20,50)} ${rx+50} ${H} Z" fill="${mood.ink}" opacity="${R(0.2,0.4)}"/>`;
+    // accent plant on rock
+    if (acc.length > 0 && R(0,1) > 0.4) {
+      for (let i = 0; i < RI(2,5); i++) {
+        const lx = rx + R(-15,15), ly = H - R(50, 80);
+        s += `<circle cx="${lx}" cy="${ly}" r="${R(2,5)}" fill="${pick(acc)}" opacity="${R(0.5,0.8)}"/>`;
+      }
+    }
+  }
+
+  // bottom mist
+  if (el('mist') && !el('water')) {
+    for (let i = 0; i < 3; i++) {
+      s += `<ellipse cx="${R(0,W)}" cy="${H-R(0,40)}" rx="${R(200,500)}" ry="${R(10,25)}" fill="${mood.wash}" opacity="${R(0.3,0.5)}"/>`;
+    }
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
+  const canvas = $('canvas');
+  // keep stamp
+  canvas.innerHTML = svg + '<span class="stamp">zen drawings</span>';
+}
+
+$('gen-btn').addEventListener('click', generate);
+
+// download
+$('download-btn').addEventListener('click', () => {
+  const svgEl = document.querySelector('.canvas-wrap svg');
+  if (!svgEl) return;
+  const W = 1600, H = 1000;
+  const data = svgEl.outerHTML.replace(/viewBox="[^"]*"/, `viewBox="0 0 800 500" width="${W}" height="${H}"`);
+  const blob = new Blob([data], {type: 'image/svg+xml'});
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, W, H);
+    URL.revokeObjectURL(url);
+    c.toBlob(pngBlob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(pngBlob);
+      a.download = 'zen_painting_' + Date.now() + '.png';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  };
+  img.src = url;
+});
+
+// generate one on load
+generate();
+</script>
+</body>
+</html>
